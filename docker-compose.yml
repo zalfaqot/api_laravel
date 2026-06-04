@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  app:
+    build: .
+    container_name: lumen_app
+    volumes:
+      - .:/var/www
+    depends_on:
+      - redis
+
+  webserver:
+    image: nginx:alpine
+    container_name: lumen_nginx
+    ports:
+      - "8000:80"
+    volumes:
+      - .:/var/www
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf
+    depends_on:
+      - app
+
+  redis:
+    image: redis:7
+    container_name: lumen_redis
+
+  queue:
+    build: .
+    container_name: lumen_queue
+    working_dir: /var/www
+    command: php artisan queue:work redis --queue=default --tries=3 --sleep=1 --timeout=90 -vvv
+    volumes:
+      - .:/var/www
+    depends_on:
+      - redis
+
+  log_worker:
+    build: .
+    container_name: lumen_log_worker
+    command: php artisan log:worker
+    volumes:
+      - .:/var/www
+    depends_on:
+      - redis
